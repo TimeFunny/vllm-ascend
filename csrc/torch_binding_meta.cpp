@@ -545,8 +545,7 @@ std::tuple<at::Tensor,at::Tensor, at::Tensor> npu_add_rms_norm_bias_meta(
 std::tuple<at::Tensor, at::Tensor> npu_rms_norm_cast_meta(
     const at::Tensor& x,
     const at::Tensor& gamma,
-    double epsilon,
-    int64_t rsqrt_mode, int64_t tiled)
+    double epsilon)
 {
     at::Tensor y = at::empty_symint(x.sym_sizes(), x.options());
     at::Tensor y_fp32 = at::empty_symint(

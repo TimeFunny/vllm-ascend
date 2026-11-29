@@ -26,6 +26,13 @@ def _group(group):
     return group if group is not None else dist.group.WORLD
 
 
+def _world_info(group):
+    """Return (world_size, rank), allowing a single-rank check without dist init."""
+    if not dist.is_available() or not dist.is_initialized():
+        return 1, 0
+    return dist.get_world_size(group), dist.get_rank(group)
+
+
 def _padded_all_gather(t: torch.Tensor, sizes, group) -> torch.Tensor:
     maxlen = max(sizes)
     padded = F.pad(t, (0, maxlen - t.shape[-1]))
@@ -63,23 +70,21 @@ def rms_norm_tp(
         return ((x32 * torch.rsqrt(var + eps)) * weight.float()).to(x.dtype)
 
     group = _group(group)
-    world = dist.get_world_size(group)
-    rank = dist.get_rank(group)
+    world, _ = _world_info(group)
     sizes = [x.shape[-1]] * world
-    gathered = [torch.zeros(1, dtype=torch.float32, device=x.device) for _ in range(world)]
-    mine = torch.tensor([float(x.shape[-1])], dtype=torch.float32, device=x.device)
-    dist.all_gather(gathered, mine, group=group)
-    sizes = [int(t.item()) for t in gathered]
+    if world > 1:
+        dist.all_gather_object(sizes, x.shape[-1], group=group)
     hidden = sum(sizes)
 
     x32 = x.float()
     sq = x32 * x32
     if mode == "gather":
-        full_sq = _padded_all_gather(sq, sizes, group)
+        full_sq = sq if world == 1 else _padded_all_gather(sq, sizes, group)
         var = full_sq.mean(-1, keepdim=True)
     else:
         local = sq.sum(-1, keepdim=True)
-        dist.all_reduce(local, op=dist.ReduceOp.SUM, group=group)
+        if world > 1:
+            dist.all_reduce(local, op=dist.ReduceOp.SUM, group=group)
         var = local * (1.0 / float(hidden))
     inv = torch.rsqrt(var + eps)
     return ((x32 * inv) * weight.float()).to(x.dtype)

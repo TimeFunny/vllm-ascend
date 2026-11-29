@@ -1,11 +1,5 @@
 pr: 0  # replace with the real PR number before submission
 entries:
   - category: feature
-    text: npu_rms_norm_cast now accepts float32 x/gamma and returns float32 outputs.
-    hardware: [A3]
-  - category: feature
-    text: Added an optional rsqrt_mode argument (0 legacy, 1 correctly rounded) for deterministic FP32 normalization.
-    hardware: [A3]
-  - category: feature
-    text: Added framework-level tensor-parallel helpers and an opt-in tiled FP32 path for long hidden dimensions.
+    text: Added framework-level tensor-parallel helpers for FP32 RMSNorm on Ascend A3.
     hardware: [A3]
